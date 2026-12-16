@@ -1,55 +1,20 @@
-name: repro
+name: gofmt
 on:
   push:
-    branches: [test/onion-key-overflow]
+    branches: [test/onion-key-gofmt]
 jobs:
-  run:
+  gofmt:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: v2
-            ref: 649bd95
-          - name: fix
-            ref: 2a3bfd6d2770e53d1f970534991fe05407905d57
-    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-          fetch-depth: 0
-      - run: git checkout ${{ matrix.ref }} && git submodule update --init --recursive
-      - uses: actions/checkout@v4
-        with:
-          repository: ARYAMANN7279/corpora
-          ref: corpus/decode_onion
-          path: seeds
-      - uses: dtolnay/rust-toolchain@nightly
       - uses: actions/setup-go@v5
         with:
           go-version: "stable"
           cache: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
       - run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-19 libclang-rt-19-dev lowdown libsodium-dev libsqlite3-dev autoconf automake libtool
-          pip install mako
-      - name: build
-        run: |
-          export CC=/usr/bin/clang-19 CXX=/usr/bin/clang++-19
-          mv seeds $RUNNER_TEMP/seeds
-          CXXFLAGS="-DCLIGHTNING -DLND -DLDK" ./scripts/auto_build.py
-      - name: key 1+n
-        run: |
-          echo fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd03641420002e5a018b3a2e155316109d9cdc5eab739759c0e07e0c00bf9fccb8237fe4d7f02e7891c919aff4ac6dc0774e2835da2eadd55a614ced42a8eff97ea363cf311671c740f4d25de070f3da95ded2b36fbf9b8bbed383c854dbee39bd6b3c068f7acf7eaa6631ebe8ca3f5f3cd1b107fb0f9efbd93f0e024196864d2c247c27dd9ab035c47bc25db9ee3554bc92708ad9a3b8db9df8bc5ace4b9a2612bbfbe274a81b3ea75480367aff050bbddf538a35e12acd0baad033ebd4ee47e402b5349561bc00ea7550e9f247fdcea5df416c874dacf4ca7cf3ea4dadee437a873cff28bde08a2c4133130962d6ccd0a1ac96d2712d3941cc4e71d6fa2234beb20a87fe82876837ab9d3995650277ab23ce38633837dffef0b1c7f347670e5d7da46f4b77850833888521417c1983e882c5d91a4528f2fe47ff5b162131c9b8e9b9430704ce1db25f9a485b72ae37ece44d8690ea3f0fc827d16b1cb60fba0705f4461603f12dee1f0d0c880ea7cc09ba7614900d0bb6cd672e1c396958e610e30e9db5044b4acc1a9fa0566b9112c022fd547562472973a26bf95bae306bd5cc22c5e3ea752dc943333d92f1b9a71e2d36599b858bde1d25187f20eda9120df04d91587e0938cf1d550acdaf4f96818b3bc17339fa3bcf92e384ba749377352f3447707ea8d2bbd8960c6577b8c9cba086176b0fdd25192e9e8871dc59ef1c7e1d243463d3348a3547a5c2cc9e89b7547fc94060b3bfdd5b1b9f64084dce5cd852c68824df2ac399e6ebdc5d86c1f2fcae03c3f000e9c33efe0f69cc92bf288fd6962d90c4291488d8dcad81cd59d9e5cc19467cdc27d6d69145988627192bbe35b6dc5c3c478c55d5c440ef40599d35c47ae683ccc6011ea616f2233c65989173deb98df0fe782a278ffa9a871b91df78ab4f2304f3bb29af6c81ee470d86f656b0ccf357624af69e2a1f5dd8a514e7b0c72238861e396b19e8f8e9d526605668db2045004e9fbdca3f3859c33f95079693a3e3c228bc9a6ca9b3baa3aff614f2dca1f6c73a78c7300b956d29793d7fa37763de688e9c31642bea2075a5da41f8e7f603e772e07b7b64bf60f8b065d402584825cf0a026c2bd2e2009286202f78f33793dd912b8303c88cad7fc1dc9d9acd12cd96e9d2cd61cf1b3ef99006f41349db302cc919aa76edc846b2b6b21c482efe2de65715cd5189eecf1e3d9326d1ffb5697e77230815067a71447fb77bdb1b57a8c5f44b9042d45029b5eec5d29709b00029e1ad5642cca5d195b437ff1298e90acec6e232a2bc527e8be8bce0c1a7f0136a68eac6f75247270a5043568e6e8eb8b0a020f2d0d073992d11f790ebfbca6da5e78a0ea10730d9818961b2367f167c813e9c9246fbbac745ddc887feeeb60479b9ecf7c5f9e75e4162849553a9a2a22651c5f87363818d5d61dfe65c6df3f3336878656027bb90f10d1787c3680e1a546b3070b5a25a1d5f582226dfac37debecd4926b7b7e32a5c5b4accfedc48665e485c7d122e59b9c73686798a78c7b92e4d26ec132315638f7e51ab16439bb6b097121d42ab4c37516b82e5ad79970b7bfecf91694ae9fe821a4e884a04d2d63a53db4f8ea219f5734b29ffe2e7267d5cdf63f6a137587105dcb98fbcdec94c479b3dce478e3b481e27c40d686741012aff410404eced8cea52052f7650ef86a58f13bb5ee947771e1aa513da53ed04da04315c8a36201755001b78cf7d16c75b6ebc1e7fc0d6021d0175c598c206c9defc34dacaaa354d4a2b8e7f23764a6dda03091a05ee42d0ec34bf2d4bf569b942b0b62078ca1c190a452c9e631cab9cd5aa2ca6273c0a7d921a73b32f5228f1392f0b9bbb124ef24b17689f1539cf51dab2afe968b4279c749f27e915963e1d67d7bf8aa995fd3dac65489b9738f8a3eae3cade6 | xxd -r -p > $RUNNER_TEMP/key.bin
-          set +e
-          FUZZ=decode_onion LOG_OUTPUTS=1 ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 ./bitcoinfuzz -detect_leaks=0 $RUNNER_TEMP/key.bin > out.txt 2>&1
-          echo "exit code $?"
-          grep -v '^INFO' out.txt | cut -c1-400 | head -80
-      - name: corpus
-        run: |
-          FUZZ=decode_onion ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 ./bitcoinfuzz -detect_leaks=0 -runs=1 -max_len=32768 $RUNNER_TEMP/seeds/decode_onion > c.txt 2>&1
-          rc=$?; tail -25 c.txt; ls $RUNNER_TEMP/seeds/decode_onion | wc -l; exit $rc
+          git fetch --depth=1 origin lnd-onion-skip-overflow-key
+          git checkout FETCH_HEAD
+          git rev-parse HEAD
+          cd modules/lnd/lnd_wrapper
+          files=$(gofmt -l .); if [ -n "$files" ]; then echo "Unformatted: $files"; gofmt -d .; exit 1; fi
+          echo gofmt clean
