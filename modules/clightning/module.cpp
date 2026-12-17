@@ -785,6 +785,12 @@ clightning_decode_onion(std::span<const uint8_t> buffer) {
     return Fail();
   }
 
+  // CLN and lnd also parse shorter, variable-length packets. A payment onion
+  // is always 1366 bytes and LDK only reads that.
+  if (buffer.size() - 32 < 1366) {
+    return Skip();
+  }
+
   enum onion_wire failcode;
   onionpacket *onion;
   struct privkey mykey;

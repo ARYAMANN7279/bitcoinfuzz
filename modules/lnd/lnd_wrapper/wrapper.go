@@ -720,6 +720,12 @@ func LndDecodeOnion(data *C.char, length C.int) C.bf_result {
 	if len(buffer) < 32 {
 		return bfFail()
 	}
+	// CLN and lnd also parse shorter, variable-length packets. A payment onion
+	// is always 1366 bytes and LDK only reads that.
+	if len(buffer)-32 < 1366 {
+		return bfSkip()
+	}
+
 	priv, _ := btcec.PrivKeyFromBytes(buffer[:32])
 
 	r := bytes.NewReader(buffer[32:])
