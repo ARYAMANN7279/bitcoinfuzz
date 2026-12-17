@@ -1,0 +1,55 @@
+name: repro
+on:
+  push:
+    branches: [test/onion-short-packet]
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: v2
+            ref: 36c3ba8
+          - name: fix
+            ref: 05d07f17faf2b2c5aff06200a03aa1079831b686
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - run: git checkout ${{ matrix.ref }} && git submodule update --init --recursive
+      - uses: actions/checkout@v4
+        with:
+          repository: ARYAMANN7279/corpora
+          ref: corpus/decode_onion
+          path: seeds
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-19 libclang-rt-19-dev lowdown libsodium-dev libsqlite3-dev autoconf automake libtool
+          pip install mako
+      - name: build
+        run: |
+          export CC=/usr/bin/clang-19 CXX=/usr/bin/clang++-19
+          mv seeds $RUNNER_TEMP/seeds
+          CXXFLAGS="-DCLIGHTNING -DLND -DLDK" ./scripts/auto_build.py
+      - name: 650-byte routing info
+        run: |
+          echo 43434343434343434343434343434343434343434343434343434343434343430002e5a018b3a2e155316109d9cdc5eab739759c0e07e0c00bf9fccb8237fe4d7f02bea288960e8181f4f70fa75b20f3360f734ed45678fe0af2d075ddaea6036b68b16deb8fcf5636ba32619899d89de8b7b68451ea33db4a8abdaba1f181ad80dba13cf352708610aa61376cf3ef4a1243c77258bea478da6a1681669f4d960206eb000f7bd12ce6abc909802552593f5ae7f301297d8a3ce7cc2ade5b85acc4c8bcf1f1ddd959b7a37dd08ae2bbe8b8a342e4d8b9af4004651cfe8a9aa137aef42ea8c02685939fcbe694c81a37fe56372c1a2b1b92d8e50312800ed0a9a2c72027879541f306c2e5a670010789b2ef6c165c1834f8ce8c47d05a56a159d4a36ddb8fd73bc839b8324fdb0904ee62d82122f61aa50e28f29eb0954c643841a7bbb5c862161e3f5ef0b889ecd80d7e3778cfe5041faf75b6312486938cdaeac82cbcbdc25c49e8a808d96d6ea8977bd7a184aea317a8331ed27d01315de50794d8971f42be3a98e468bfc8415935fd68c7f01a05c0eeb8802bb31bdb77f22c41fb179ba4eb303771a379d65e6297378045697e60dd02db9144e459f4a9a65ecebb34c622c38fdc387713aa36eb99e5899e2f44e28f9077c65ef8be5114f032cdcdfad0d54b20d3548753b005060063eac7b3bb5d38af5f4b9c32cf838d50506bfab35a243b8ba4c8469b9fc6b85dd25d33eb903670a0d13744c7bafc90c51e8ab16490a7f26b6cd9cd0fe5b4a1742ca5cdd232488770af386adbcbcae8a3c344e4e76fa7f9f4935d11cd5f12453247457f37b4b44e3a9e5d8bf8cf8aa0c784fb1668c2250673a524dfea1f67fba5afd2d847a06042dbb61c946b782bab5e554d376cdfa29a272a9ef84414871c51bb9642049b88333779556bfe5c7d1b2413ff454c627fabddb1abdd7f09398a9c3b54d62ec9aafeb2547387d6ae252a05f97608c11355dfce972653e23a205cb49e2f8209bd7c4746f711e7411444bf69f0fd9dbd9004c2a23d6ce8c599 | xxd -r -p > $RUNNER_TEMP/key.bin
+          set +e
+          FUZZ=decode_onion LOG_OUTPUTS=1 ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 ./bitcoinfuzz -detect_leaks=0 $RUNNER_TEMP/key.bin > out.txt 2>&1
+          echo "exit code $?"
+          grep -v '^INFO' out.txt | cut -c1-400 | head -80
+      - name: corpus
+        run: |
+          FUZZ=decode_onion ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 ./bitcoinfuzz -detect_leaks=0 -runs=1 -max_len=32768 $RUNNER_TEMP/seeds/decode_onion > c.txt 2>&1
+          rc=$?; tail -25 c.txt; ls $RUNNER_TEMP/seeds/decode_onion | wc -l; exit $rc
