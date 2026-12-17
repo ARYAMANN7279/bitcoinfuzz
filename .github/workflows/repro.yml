@@ -12,7 +12,7 @@ jobs:
           - name: v2
             ref: 36c3ba8
           - name: fix
-            ref: 36b801e0b26994e31e2517854aecc86c1ec2afd8
+            ref: a5599ae0fc70b9a2c991dfe51dc915bb8519df39
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
