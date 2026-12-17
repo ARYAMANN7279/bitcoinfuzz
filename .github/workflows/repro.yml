@@ -5,7 +5,15 @@ on:
 jobs:
   run:
     runs-on: ubuntu-24.04
-    name: v2 36c3ba8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: cln + lnd + ldk
+            flags: -DCLIGHTNING -DLND -DLDK
+          - name: cln + lnd
+            flags: -DCLIGHTNING -DLND
+    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,7 +35,7 @@ jobs:
       - name: build
         run: |
           export CC=/usr/bin/clang-19 CXX=/usr/bin/clang++-19
-          CXXFLAGS="-DCLIGHTNING -DLND -DLDK" ./scripts/auto_build.py
+          CXXFLAGS="${{ matrix.flags }}" ./scripts/auto_build.py
       - name: no extra tlv
         if: ${{ !cancelled() }}
         run: |
