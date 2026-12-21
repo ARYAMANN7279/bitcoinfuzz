@@ -1,0 +1,42 @@
+name: repro
+on:
+  push:
+    branches: [test/nbitcoin-bare-identifier]
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: git clone --depth 1 https://github.com/MetacoSA/NBitcoin.git && git -C NBitcoin log -1 --format='NBitcoin %h %cd'
+      - name: repro
+        run: |
+          mkdir repro && cd repro
+          dotnet new console -f net8.0 --no-restore >/dev/null
+          dotnet add reference ../NBitcoin/NBitcoin/NBitcoin.csproj >/dev/null
+          cat > Program.cs <<'CS'
+          using NBitcoin;
+          using NBitcoin.WalletPolicies;
+          foreach (var s in new[] { "1h", "foo", "pk(foo)", "0", "pk_k(nope)", "1:" })
+          {
+              foreach (var kt in new[] { KeyType.Classic, KeyType.Taproot })
+              {
+                  bool ok;
+                  try
+                  {
+                      Miniscript.Parse(s, new MiniscriptParsingSettings(Network.Main)
+                      {
+                          Dialect = MiniscriptDialect.Strict,
+                          KeyType = kt,
+                          AllowedParameters = ParameterTypeFlags.None
+                      });
+                      ok = true;
+                  }
+                  catch (Exception e) { ok = false; System.Console.WriteLine("  err: " + e.Message.Split('\n')[0]); }
+                  System.Console.WriteLine($"{s,-12} {kt,-8} parsed={ok}");
+              }
+          }
+          CS
+          sed -i 's/^          //' Program.cs
+          dotnet run -c Release 2>&1 | tail -40
