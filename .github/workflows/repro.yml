@@ -1,7 +1,7 @@
 name: repro
 on:
   push:
-    branches: [test/nbitcoin-bare-identifier]
+    branches: [test/nbitcoin-fix-draft]
 jobs:
   run:
     runs-on: ubuntu-24.04
@@ -10,6 +10,17 @@ jobs:
         with:
           dotnet-version: "10.0.x"
       - run: git clone --depth 1 https://github.com/MetacoSA/NBitcoin.git && git -C NBitcoin log -1 --format='NBitcoin %h %cd'
+      - name: patch
+        run: |
+          python3 - <<'PY'
+          p='NBitcoin/NBitcoin/WalletPolicies/Miniscript.cs'
+          s=open(p,encoding='utf-8-sig').read()
+          o="if (ctx.IsEnd || (ctx.NextChar != '(' && fragmentName.Length <= 16))"
+          assert s.count(o)==1
+          n="if ((ctx.IsEnd || (ctx.NextChar != '(' && fragmentName.Length <= 16)) && ctx.ParsingSettings.AllowedParameters.HasFlag(ParameterTypeFlags.NamedParameter))"
+          open(p,'w',encoding='utf-8').write(s.replace(o,n))
+          PY
+          git -C NBitcoin diff --stat
       - name: repro
         run: |
           mkdir repro && cd repro
@@ -18,7 +29,7 @@ jobs:
           cat > Program.cs <<'CS'
           using NBitcoin;
           using NBitcoin.WalletPolicies;
-          foreach (var s in new[] { "1h", "foo", "pk(foo)", "0", "pk_k(nope)", "1:" })
+          foreach (var s in new[] { "1h", "foo", "pk(foo)", "0", "1", "pk_k(nope)", "1:" })
           {
               foreach (var kt in new[] { KeyType.Classic, KeyType.Taproot })
               {
@@ -40,3 +51,13 @@ jobs:
           CS
           sed -i 's/^          //' Program.cs
           dotnet run -c Release 2>&1 | tail -40
+      - name: named parameters still allowed
+        run: |
+          cd repro
+          sed -i 's/AllowedParameters = ParameterTypeFlags.None/AllowedParameters = ParameterTypeFlags.NamedParameter/' Program.cs
+          dotnet run -c Release 2>&1 | grep -E 'parsed=' | head -8
+      - name: NBitcoin miniscript tests
+        run: |
+          cd NBitcoin/NBitcoin.Tests
+          grep -rl -i 'Miniscript' --include=*.cs . | head
+          dotnet test -f net10.0 --filter "FullyQualifiedName~Miniscript|FullyQualifiedName~WalletPolic" 2>&1 | tail -30
