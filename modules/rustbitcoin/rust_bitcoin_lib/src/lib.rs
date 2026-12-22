@@ -325,17 +325,11 @@ fn is_known_p2p_divergence(data: &[u8]) -> bool {
                     | AddrV2DecoderError::InternalInIpv6
             )
         }),
-        // a reject without the hash, valid for btcd, ends early here.
-        // TODO: remove once https://github.com/rust-bitcoin/rust-bitcoin/issues/7074
-        // is fixed.
-        "reject" => {
-            payload_fails_with::<Reject, UnexpectedEofError>(payload, |_| true)
-                // rust-bitcoin only accepts the reject codes listed in BIP61,
-                // while btcd accepts any byte.
-                || payload_fails_with::<Reject, RejectReasonDecoderError>(payload, |e| {
-                    matches!(e, RejectReasonDecoderError::UnknownRejectCode(_))
-                })
-        }
+        // rust-bitcoin only accepts the reject codes listed in BIP61, while
+        // btcd accepts any byte.
+        "reject" => payload_fails_with::<Reject, RejectReasonDecoderError>(payload, |e| {
+            matches!(e, RejectReasonDecoderError::UnknownRejectCode(_))
+        }),
         _ => false,
     }
 }
@@ -352,17 +346,6 @@ pub unsafe extern "C" fn rust_bitcoin_parse_p2p_message(data: *const u8, len: us
 
     if message.magic() != &Magic::BITCOIN {
         return BfResult::fail_with("0");
-    }
-
-    // rust-bitcoin always reads a 32-byte hash at the end of a `reject`, while
-    // BIP61 and btcd only have it for `block` and `tx` rejects, so btcd fails
-    // on the extra bytes of any other reject that decodes here.
-    // TODO: remove once https://github.com/rust-bitcoin/rust-bitcoin/issues/7074
-    // is fixed.
-    if let NetworkMessage::Reject(reject) = message.payload() {
-        if reject.message != "block" && reject.message != "tx" {
-            return BfResult::skip();
-        }
     }
 
     // rust-bitcoin reads a header's tx count as one byte, while Bitcoin Core

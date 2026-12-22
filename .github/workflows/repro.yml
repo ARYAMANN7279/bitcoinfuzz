@@ -1,0 +1,67 @@
+name: repro
+on:
+  push:
+    branches: [test/rustbitcoin-reject]
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: with-skips
+            patch: revert
+          - name: skips-removed
+            patch: keep
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: revert for the baseline
+        if: matrix.patch == 'revert'
+        run: git checkout origin/v2 -- modules/rustbitcoin/rust_bitcoin_lib/src/lib.rs || git checkout HEAD~1 -- modules/rustbitcoin/rust_bitcoin_lib/src/lib.rs
+      - uses: actions/checkout@v4
+        with:
+          repository: bitcoinfuzz/corpora
+          path: corpora
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-19 libclang-rt-19-dev
+      - name: build
+        run: |
+          export CC=/usr/bin/clang-19 CXX=/usr/bin/clang++-19
+          CXXFLAGS="-DRUST_BITCOIN -DBTCD" ./scripts/auto_build.py
+      - name: hand-built rejects
+        run: |
+          set +e
+          # reject of "version", code 1, reason "x", no hash (valid for btcd)
+          printf 'f9beb4d972656a6563740000000000000b000000a598bb620776657273696f6e010178' | xxd -r -p > r1.bin
+          # reject of "tx", code 1, reason "x", with 32-byte hash
+          python3 - <<'PY'
+          import hashlib,struct
+          p=bytes([2])+b'tx'+bytes([1,1])+b'x'+bytes(32)
+          m=bytes.fromhex('f9beb4d9')+b'reject'.ljust(12,b'\0')+struct.pack('<I',len(p))+hashlib.sha256(hashlib.sha256(p).digest()).digest()[:4]+p
+          open('r2.bin','wb').write(m)
+          PY
+          for f in r1.bin r2.bin; do
+            FUZZ=parse_p2p_message LOG_OUTPUTS=1 ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 ./bitcoinfuzz -detect_leaks=0 $f > $f.out 2>&1
+            echo "== $f exit $?"; grep -v '^INFO' $f.out | cut -c1-300 | head -20
+          done
+      - name: corpus replay
+        run: |
+          set +e
+          FUZZ=parse_p2p_message ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 ./bitcoinfuzz -detect_leaks=0 -runs=1 -max_len=32768 ./corpora/parse_p2p_message_clean > c.txt 2>&1
+          echo "corpus exit $?"; tail -12 c.txt | cut -c1-300
+      - name: fuzz 5 minutes
+        run: |
+          set +e
+          mkdir -p work; cp -r ./corpora/parse_p2p_message_clean/. work/ 2>/dev/null
+          FUZZ=parse_p2p_message ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 timeout 330 ./bitcoinfuzz -detect_leaks=0 -max_total_time=300 -max_len=32768 work > f.txt 2>&1
+          echo "fuzz exit $?"; grep -v '^INFO' f.txt | tail -25 | cut -c1-400; ls crash-* 2>/dev/null | head
