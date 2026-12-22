@@ -1,0 +1,42 @@
+name: repro
+on:
+  push:
+    branches: [test/electrum-convert-bits]
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-19 libclang-rt-19-dev
+          python3 -m pip install -r modules/electrum/requirements.txt
+      - name: build
+        run: |
+          export CC=/usr/bin/clang-19 CXX=/usr/bin/clang++-19
+          CXXFLAGS="-DBITCOIN_CORE -DBTCD -DELECTRUM" ./scripts/auto_build.py
+      - name: hand-built inputs
+        run: |
+          set +e
+          # buffer: unpack flag, pad flag, data (driver reads bools from the end, so also try short inputs)
+          for h in 00 0100 010001020304 0001ff 000101020304050607 01000a141e 0101fffe; do
+            echo $h | xxd -r -p > in.bin
+            FUZZ=bech32_convert_bits LOG_OUTPUTS=1 ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 ./bitcoinfuzz -detect_leaks=0 in.bin > o.txt 2>&1
+            echo "== $h exit $?"; grep -E '^(Module|Result)|MISMATCH' o.txt | tr '\n' ' '; echo
+          done
+      - name: fuzz 8 minutes
+        run: |
+          set +e
+          mkdir -p work
+          FUZZ=bech32_convert_bits ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 timeout 560 ./bitcoinfuzz -detect_leaks=0 -max_total_time=480 -max_len=64 work > f.txt 2>&1
+          echo "fuzz exit $?"; grep -v '^INFO' f.txt | tail -30 | cut -c1-400; ls crash-* 2>/dev/null | head -3
