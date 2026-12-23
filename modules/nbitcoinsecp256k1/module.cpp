@@ -39,5 +39,10 @@ NBitcoin_secp256k1::schnorr_verify(std::span<const uint8_t> privkey,
   return TakeResult(nbitcoinsecp256k1_schnorr_verify(privkey.data(),
                                                      hash.data(), sign.data()));
 }
+std::optional<std::string>
+NBitcoin_secp256k1::pubkey_parse(std::span<const uint8_t> buffer) const {
+  return TakeResult(
+      nbitcoinsecp256k1_pubkey_parse(buffer.data(), buffer.size()));
+}
 } // namespace module
 } // namespace bitcoinfuzz
