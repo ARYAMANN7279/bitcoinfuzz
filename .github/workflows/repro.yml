@@ -1,0 +1,43 @@
+name: repro
+on:
+  push:
+    branches: [test/nbitcoin-pubkey-parse]
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-19 libclang-rt-19-dev
+      - name: build
+        run: |
+          export CC=/usr/bin/clang-19 CXX=/usr/bin/clang++-19
+          CXXFLAGS="-DSECP256K1 -DRUST_K256 -DDECRED_SECP256K1 -DNBITCOIN_SECP256K1" ./scripts/auto_build.py
+      - name: hand-built inputs
+        run: |
+          set +e
+          G=79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798
+          GY=483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8
+          P=fffffffffffffffffffffffffffffffffffffffffffffffffffffffefffffc2f
+          for h in 02$G 03$G 04$G$GY 06$G$GY 07$G$GY 05$G 02$P 04$G$P 00 ""; do
+            printf '%s' "$h" | xxd -r -p > in.bin
+            FUZZ=pubkey_parse LOG_OUTPUTS=1 ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 ./bitcoinfuzz -detect_leaks=0 in.bin > o.txt 2>&1
+            echo "== ${h:0:4}.. len $(( ${#h} / 2 )) exit $?"; grep -v '^INFO' o.txt | grep -v -E '^(#|Running|Executed|\*\*\*)' | tr '\n' ' ' | cut -c1-400; echo
+          done
+      - name: fuzz 8 minutes
+        run: |
+          set +e
+          mkdir -p work
+          FUZZ=pubkey_parse ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 timeout 560 ./bitcoinfuzz -detect_leaks=0 -max_total_time=480 -max_len=80 work > f.txt 2>&1
+          echo "fuzz exit $?"; grep -v '^INFO' f.txt | tail -20 | cut -c1-400; ls crash-* 2>/dev/null | head -3
