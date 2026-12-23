@@ -160,7 +160,7 @@ checksum = "f9fbbcab51052fe104eb5e5d351cf728d30a5be1fe14d9be8a3b097481fb97de"
 [[package]]
 name = "lightning"
 version = "0.3.0+git"
-source = "git+https://github.com/bitcoinfuzz/rust-lightning.git?rev=e2fa4dedfba74631b0da1b1546976abcc46f9ade#e2fa4dedfba74631b0da1b1546976abcc46f9ade"
+source = "git+https://github.com/ARYAMANN7279/rust-lightning.git?rev=eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb#eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb"
 dependencies = [
  "bech32",
  "bitcoin",
@@ -177,7 +177,7 @@ dependencies = [
 [[package]]
 name = "lightning-invoice"
 version = "0.35.0+git"
-source = "git+https://github.com/bitcoinfuzz/rust-lightning.git?rev=e2fa4dedfba74631b0da1b1546976abcc46f9ade#e2fa4dedfba74631b0da1b1546976abcc46f9ade"
+source = "git+https://github.com/ARYAMANN7279/rust-lightning.git?rev=eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb#eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb"
 dependencies = [
  "bech32",
  "bitcoin",
@@ -187,7 +187,7 @@ dependencies = [
 [[package]]
 name = "lightning-macros"
 version = "0.2.2+git"
-source = "git+https://github.com/bitcoinfuzz/rust-lightning.git?rev=e2fa4dedfba74631b0da1b1546976abcc46f9ade#e2fa4dedfba74631b0da1b1546976abcc46f9ade"
+source = "git+https://github.com/ARYAMANN7279/rust-lightning.git?rev=eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb#eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -197,7 +197,7 @@ dependencies = [
 [[package]]
 name = "lightning-types"
 version = "0.4.0+git"
-source = "git+https://github.com/bitcoinfuzz/rust-lightning.git?rev=e2fa4dedfba74631b0da1b1546976abcc46f9ade#e2fa4dedfba74631b0da1b1546976abcc46f9ade"
+source = "git+https://github.com/ARYAMANN7279/rust-lightning.git?rev=eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb#eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb"
 dependencies = [
  "bitcoin",
 ]
@@ -205,7 +205,7 @@ dependencies = [
 [[package]]
 name = "possiblyrandom"
 version = "0.2.0"
-source = "git+https://github.com/bitcoinfuzz/rust-lightning.git?rev=e2fa4dedfba74631b0da1b1546976abcc46f9ade#e2fa4dedfba74631b0da1b1546976abcc46f9ade"
+source = "git+https://github.com/ARYAMANN7279/rust-lightning.git?rev=eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb#eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb"
 dependencies = [
  "getrandom",
 ]

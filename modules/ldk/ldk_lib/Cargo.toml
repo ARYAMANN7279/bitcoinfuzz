@@ -8,4 +8,4 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-lightning = { git = "https://github.com/bitcoinfuzz/rust-lightning.git", rev="e2fa4dedfba74631b0da1b1546976abcc46f9ade" }
+lightning = { git = "https://github.com/ARYAMANN7279/rust-lightning.git", rev="eb0e2e7ba9394ce60c8e2fe6dc43a9cf60d7fffb" }
