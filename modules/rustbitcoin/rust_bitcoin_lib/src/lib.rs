@@ -1206,8 +1206,18 @@ mod tests {
 
     #[test]
     fn accepts_normal_public_ipv6_addresses() {
-        let public_ip = Ipv6Addr::new(0x2001, 0x0db8, 0, 0, 0, 0, 0, 1);
+        let public_ip = Ipv6Addr::new(0x2a01, 0x04f8, 0, 0, 0, 0, 0, 1);
         assert!(is_routable_ipv6(&public_ip));
+    }
+
+    #[test]
+    fn rejects_documentation_ipv6_addresses() {
+        // RFC 3849 (2001:db8::/32) and RFC 9637 (3fff::/20)
+        assert!(!is_routable_ipv6(&Ipv6Addr::new(0x2001, 0x0db8, 0, 0, 0, 0, 0, 1)));
+        assert!(!is_routable_ipv6(&Ipv6Addr::new(0x3fff, 0, 0, 0, 0, 0, 0, 1)));
+        assert!(!is_routable_ipv6(&Ipv6Addr::new(0x3fff, 0x0fff, 0, 0, 0, 0, 0, 1)));
+        assert!(is_routable_ipv6(&Ipv6Addr::new(0x3fff, 0x1000, 0, 0, 0, 0, 0, 1)));
+        assert!(is_routable_ipv6(&Ipv6Addr::new(0x2001, 0x0db9, 0, 0, 0, 0, 0, 1)));
     }
 
     #[test]
