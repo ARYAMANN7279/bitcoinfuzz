@@ -2,6 +2,7 @@ name: repro
 on:
   push:
     branches: [test/addrv2-documentation]
+  workflow_dispatch:
 jobs:
   run:
     runs-on: ubuntu-24.04
