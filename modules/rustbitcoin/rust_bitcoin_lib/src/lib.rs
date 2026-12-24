@@ -545,6 +545,16 @@ fn is_routable_ipv6(ip: &Ipv6Addr) -> bool {
         return false;
     }
 
+    // RFC 3849 - Documentation - 2001:db8::/32
+    if octets[..4] == [0x20, 0x01, 0x0D, 0xB8] {
+        return false;
+    }
+
+    // RFC 9637 - Documentation - 3fff::/20
+    if octets[0] == 0x3F && octets[1] == 0xFF && (octets[2] & 0xF0) == 0x00 {
+        return false;
+    }
+
     true
 }
 
