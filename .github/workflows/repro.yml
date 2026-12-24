@@ -1,0 +1,63 @@
+name: repro
+on:
+  push:
+    branches: [test/addrv2-documentation]
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: v2
+            patch: revert
+          - name: patched
+            patch: keep
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: use the v2 wrappers for the baseline
+        if: matrix.patch == 'revert'
+        run: git checkout 30214daa28ccd3dbfe359e23a785ea95dea06b16 -- modules/rustbitcoin/rust_bitcoin_lib/src/lib.rs modules/btcd/btcd_wrapper/wrapper.go
+      - run: git log -1 --oneline; git status --short | head
+      - uses: actions/checkout@v4
+        with:
+          repository: bitcoinfuzz/corpora
+          path: corpora
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "stable"
+          cache: false
+      - run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update
+          sudo apt-get install -y clang-19 libclang-rt-19-dev libboost-all-dev
+      - name: build
+        run: |
+          export CC=/usr/bin/clang-19 CXX=/usr/bin/clang++-19
+          CXXFLAGS="-DBITCOIN_CORE -DRUST_BITCOIN -DBTCD" ./scripts/auto_build.py
+      - name: hand-built addrv2 messages
+        run: |
+          set +e
+          # one entry: time, services=1, network 2 (IPv6), 16 bytes, port 8333
+          for ip in 20010db8000000000000000000000001 3fff0000000000000000000000000001 3fff0fff000000000000000000000001 3fff1000000000000000000000000001 20010db9000000000000000000000001 2a0104f8000000000000000000000001; do
+            echo "0100e1f505010210${ip}208d" | xxd -r -p > in.bin
+            FUZZ=addrv2 LOG_OUTPUTS=1 ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 ./bitcoinfuzz -detect_leaks=0 in.bin > o.txt 2>&1
+            echo "== $ip exit $?"; grep -E '^(Module|Result)|parse failed' o.txt | cut -c1-200
+          done
+      - name: corpus replay
+        run: |
+          set +e
+          FUZZ=addrv2 ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 ./bitcoinfuzz -detect_leaks=0 -runs=1 ./corpora/addrv2 > c.txt 2>&1
+          echo "corpus exit $?"; ls ./corpora/addrv2 | wc -l; tail -8 c.txt | cut -c1-300
+      - name: fuzz 5 minutes
+        run: |
+          set +e
+          mkdir -p work; cp -r ./corpora/addrv2/. work/ 2>/dev/null
+          FUZZ=addrv2 ASAN_OPTIONS=detect_leaks=0:detect_container_overflow=0 timeout 330 ./bitcoinfuzz -detect_leaks=0 -max_total_time=300 work > f.txt 2>&1
+          echo "fuzz exit $?"; grep -v '^INFO' f.txt | grep -E -A6 'parse failed|ERROR|DONE|stat::' | head -30 | cut -c1-400
+          for c in crash-*; do [ -f "$c" ] && xxd -p "$c" | tr -d '\n' | cut -c1-200 && echo; done
