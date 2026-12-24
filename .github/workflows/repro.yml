@@ -28,6 +28,8 @@ jobs:
           repository: bitcoinfuzz/corpora
           path: corpora
       - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: rustfmt
       - uses: actions/setup-go@v5
         with:
           go-version: "stable"
@@ -36,6 +38,11 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y clang-19 libclang-rt-19-dev libboost-all-dev
+      - name: format check (patched files)
+        if: matrix.patch == 'keep'
+        run: |
+          (cd modules/rustbitcoin/rust_bitcoin_lib && cargo fmt --check) && echo "cargo fmt ok"
+          test -z "$(gofmt -l modules/btcd/btcd_wrapper)" && echo "gofmt ok"
       - name: build
         run: |
           export CC=/usr/bin/clang-19 CXX=/usr/bin/clang++-19
